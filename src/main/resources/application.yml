@@ -1,0 +1,22 @@
+spring:
+  application:
+    name: store-management-api
+  datasource:
+    url: jdbc:postgresql://localhost:5432/store_management
+    username: postgres
+    password: postgres_pwd
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    validate-migration-naming: true
+
+logging:
+  level:
+    org.hibernate.SQL: DEBUG

@@ -1,0 +1,16 @@
+## NOT USE YET
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: store_db
+    environment:
+      POSTGRES_DB: store_management
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+volumes:
+  postgres_data:
