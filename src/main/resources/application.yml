@@ -7,11 +7,11 @@ spring:
     password: postgres_pwd
   jpa:
     hibernate:
-      ddl-auto: validate
+      ddl-auto: validate # Hibernate checks every entity field against the Flyway PostgreSQL table
     open-in-view: false
     properties:
       hibernate:
-        format_sql: true
+        format_sql: true # Formats the SQL nicely across multiple indented lines
   flyway:
     enabled: true
     baseline-on-migrate: true
@@ -19,4 +19,4 @@ spring:
 
 logging:
   level:
-    org.hibernate.SQL: DEBUG
+    org.hibernate.SQL: DEBUG # Tells Hibernate to print every SQL query it generates
