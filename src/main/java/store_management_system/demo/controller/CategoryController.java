@@ -3,6 +3,7 @@ package store_management_system.demo.controller;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import store_management_system.demo.dto.request.CategoryRequest;
 import store_management_system.demo.dto.respone.CategoryResponse;
@@ -18,6 +19,7 @@ public class CategoryController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public CategoryResponse create(@Valid @RequestBody CategoryRequest request){
         return  categoryService.create(request);
     }
