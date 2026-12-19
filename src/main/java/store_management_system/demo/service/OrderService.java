@@ -1,6 +1,8 @@
 package store_management_system.demo.service;
 
 import lombok.AllArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import store_management_system.demo.dto.request.CreateOrderRequest;
@@ -38,7 +40,7 @@ public class OrderService {
     private final OrderRepository orderRepository;
 
     @Transactional
-    public OrderResponse checkout(CreateOrderRequest request, String cashierEmail){
+    public OrderResponse checkout(CreateOrderRequest request, String cashierEmail) {
         User cashier = userRepository.findByEmailIgnoreCase(cashierEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("Cashier not found: " + cashierEmail));
 
@@ -54,13 +56,13 @@ public class OrderService {
 
         BigDecimal totalAmount = BigDecimal.ZERO;
 
-        for (OrderItemRequest itemReq: request.items()){
+        for (OrderItemRequest itemReq : request.items()) {
             Product product = productRepository.findById(itemReq.productId())
                     .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + itemReq.productId()));
-            if(!product.getActive()){
+            if (!product.getActive()) {
                 throw new BusinessRuleException("Product '" + product.getName() + "' is inactive and cannot be sold");
             }
-            if(product.getStockQuantity() < itemReq.quantity()){
+            if (product.getStockQuantity() < itemReq.quantity()) {
                 throw new BusinessRuleException("Insufficient stock for '" + product.getName() + "'. Available: " + product.getStockQuantity());
             }
 
@@ -95,7 +97,29 @@ public class OrderService {
         return toDetailResponse(saveOrder);
     }
 
-    private OrderResponse toDetailResponse(Order order){
+    @Transactional(readOnly = true)
+    public Page<OrderResponse> getAll(Pageable pageable) {
+        return orderRepository.findAllBy(pageable)
+                .map(orderRes -> new OrderResponse(
+                        orderRes.getId(),
+                        orderRes.getOrderNumber(),
+                        orderRes.getCashier().getFullName(),
+                        orderRes.getTotalAmount(),
+                        orderRes.getPaymentMethod(),
+                        orderRes.getStatus(),
+                        List.of(),
+                        orderRes.getCreatedAt()
+                ));
+    }
+
+    @Transactional(readOnly = true)
+    public OrderResponse getById(Long id) {
+        Order order = orderRepository.findWithDetailsById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + id));
+        return toDetailResponse(order);
+    }
+
+    private OrderResponse toDetailResponse(Order order) {
         List<OrderItemResponse> itemResponses = order.getItems().stream()
                 .map(i -> new OrderItemResponse(
                         i.getProduct().getId(),

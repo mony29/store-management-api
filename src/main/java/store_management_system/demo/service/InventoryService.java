@@ -1,6 +1,8 @@
 package store_management_system.demo.service;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import store_management_system.demo.dto.request.StockAdjustmentRequest;
@@ -23,8 +25,8 @@ public class InventoryService {
     private final ProductRepository productRepository;
 
     @Transactional
-    public StockMovementResponse adjustStock(StockAdjustmentRequest request, String userEmail){
-        if(request.movementType() == MovementType.SALE){
+    public StockMovementResponse adjustStock(StockAdjustmentRequest request, String userEmail) {
+        if (request.movementType() == MovementType.SALE) {
             throw new BusinessRuleException("Use the POS /api/orders endpoint to record sales");
         }
 
@@ -39,7 +41,7 @@ public class InventoryService {
                 : request.quantity();
 
         int newStock = product.getStockQuantity() + signedChange;
-        if(newStock < 0){
+        if (newStock < 0) {
             throw new BusinessRuleException("Cannot deduct " + request.quantity() + " units; only " + product.getStockQuantity() + " in stock");
         }
 
@@ -54,11 +56,17 @@ public class InventoryService {
                 .reason(request.reason())
                 .build();
 
-        return  toResponse(stockMovementRepository.save(stockMovement));
+        return toResponse(stockMovementRepository.save(stockMovement));
     }
 
-    private StockMovementResponse toResponse(StockMovement stock){
-        return  new StockMovementResponse(
+    @Transactional(readOnly = true)
+    public Page<StockMovementResponse> getHistoryByProduct(Long productId, Pageable pageable) {
+        return stockMovementRepository.findByProductIdOrderByCreatedAtDesc(productId, pageable)
+                .map(this::toResponse);
+    }
+
+    private StockMovementResponse toResponse(StockMovement stock) {
+        return new StockMovementResponse(
                 stock.getId(),
                 stock.getProduct().getId(),
                 stock.getProduct().getSku(),
