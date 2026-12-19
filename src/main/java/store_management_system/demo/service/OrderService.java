@@ -22,6 +22,13 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Identify who is making the request from JWT (@AuthenticationPrincipal)
+ * Validate stock availability, deduct inventory, snapshot price,
+ * and write immutable stock-movement audit record - all inside a single @Transactional boundary
+ * Fetch paginated orders and their line items without triggering the N+1 query problem using @EntityGraph
+ */
+
 @Service
 @AllArgsConstructor
 public class OrderService {
