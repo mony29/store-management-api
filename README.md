@@ -11,6 +11,9 @@ A REST backend for a small retail store, built with Spring Boot. It covers the d
 - **Immutable stock ledger**: every change to stock quantity (sales included) is recorded in `stock_movements`.
 - **Concurrency safety**: products carry a `@Version` column, so two cashiers selling the last unit at the same time can't both succeed.
 - **Consistent errors** using RFC 7807 `ProblemDetail` responses.
+- **Interactive API docs** via Swagger UI (OpenAPI 3), with JWT "Authorize" support.
+- **Docker-ready**: a multi-stage `Dockerfile` and a Compose file that runs the API and PostgreSQL together.
+- **Integration tests** that run the checkout flow against a real PostgreSQL via Testcontainers.
 - **Flyway migrations** with Hibernate set to `validate`, so the schema is owned by SQL, not by the ORM.
 
 ## Tech stack
@@ -22,31 +25,41 @@ A REST backend for a small retail store, built with Spring Boot. It covers the d
 | Database | PostgreSQL 17 |
 | Migrations | Flyway |
 | Auth | Spring Security + JJWT 0.12.6, BCrypt password hashing |
+| API docs | springdoc-openapi 3.0.0 (Swagger UI) |
 | Build | Maven (wrapper included) |
+| Containers | Docker, Docker Compose (Amazon Corretto 25 base image) |
+| Testing | JUnit 5, MockMvc, Testcontainers |
 | Boilerplate | Lombok |
 
 ## Getting started
 
-### Prerequisites
+### Option A: Docker Compose (API + database)
 
-- JDK 25
-- A PostgreSQL database named `store_management` (the included Docker Compose file gives you one)
-
-### 1. Start PostgreSQL
+Requires Docker only.
 
 ```bash
-docker compose up -d
+docker compose up --build
 ```
 
-This starts Postgres 17 on `localhost:5432` with database `store_management`, user `postgres`, password `postgres`.
+This builds the API image (see [Dockerfile](Dockerfile)), starts PostgreSQL 17 and waits for it to be healthy, then starts the API.
 
-> **Heads up:** [application.yml](src/main/resources/application.yml) defaults to the password `postgres_pwd`, but the Compose file sets `postgres`. Override one of them. The simplest way is an environment variable, shown in the next step.
+| Service | Container | Reachable at |
+|---|---|---|
+| API | `store_api_docker` | `http://localhost:8080` |
+| PostgreSQL | `store_postgres_docker` | `localhost:5433` (database `store_management`, user `postgres`, password `postgres_pwd`) |
 
-### 2. Run the app
+Database data persists in the `store_pg_data` volume. To wipe it, run `docker compose down -v`.
+
+### Option B: Run the API locally
+
+Requires JDK 25. Start only the database from Compose, then run the app against it:
 
 ```bash
-SPRING_DATASOURCE_PASSWORD=postgres ./mvnw spring-boot:run
+docker compose up -d postgres
+SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5433/store_management ./mvnw spring-boot:run
 ```
+
+The Compose database listens on host port **5433**, while `application.yml` defaults to **5432**. If you have your own PostgreSQL on `localhost:5432` with a `store_management` database and the password `postgres_pwd`, you can skip the override and just run `./mvnw spring-boot:run`.
 
 On first start, Flyway creates the schema from [V1__init.sql](src/main/resources/db/migration/V1__init.sql). The API is then available at `http://localhost:8080`.
 
@@ -56,6 +69,22 @@ To build and run a jar instead:
 ./mvnw clean package
 java -jar target/demo-0.0.1-SNAPSHOT.jar
 ```
+
+## API documentation (Swagger UI)
+
+With the app running, open:
+
+| What | URL |
+|---|---|
+| Swagger UI | http://localhost:8080/swagger-ui.html |
+| OpenAPI spec (JSON) | http://localhost:8080/v3/api-docs |
+
+These URLs are public. To call protected endpoints from Swagger UI:
+
+1. Call `POST /api/auth/register` or `POST /api/auth/login` and copy the `token` from the response.
+2. Click **Authorize**, paste the token (without the `Bearer ` prefix) and confirm.
+
+The docs are configured in [OpenApiConfig.java](src/main/java/store_management_system/demo/config/OpenApiConfig.java).
 
 ### Configuration
 
@@ -75,7 +104,7 @@ Everything lives in [application.yml](src/main/resources/application.yml). Any p
 openssl rand -base64 64
 ```
 
-**Always set your own `JWT_SECRET` outside local development.** The default is committed to the repository.
+**Always set your own `JWT_SECRET` outside local development.** The default is committed to the repository. With Docker Compose, add it to the `app` service's `environment` section.
 
 ## Roles and permissions
 
@@ -88,7 +117,7 @@ openssl rand -base64 64
 | Checkout (create order) | ✅ | ✅ | ✅ |
 | Adjust stock / view stock history | ✅ | ✅ | ❌ |
 
-All endpoints other than `/api/auth/**` require an `Authorization: Bearer <token>` header.
+All endpoints other than `/api/auth/**` and the Swagger/OpenAPI URLs require an `Authorization: Bearer <token>` header.
 
 ## API reference
 
@@ -236,7 +265,7 @@ users ──< orders ──< order_items >── products >── categories
 
 ```
 src/main/java/store_management_system/demo/
-├── config/       Security filter chain, JWT filter, user details loading
+├── config/       Security filter chain, JWT filter, user details loading, OpenAPI setup
 ├── controller/   REST endpoints and @PreAuthorize rules
 ├── service/      Business logic and transaction boundaries
 ├── repository/   Spring Data JPA repositories
@@ -246,6 +275,9 @@ src/main/java/store_management_system/demo/
 src/main/resources/
 ├── application.yml
 └── db/migration/ Flyway SQL migrations
+src/test/java/    Context-load test and Testcontainers integration test
+Dockerfile            Multi-stage image build (Maven build, then slim Corretto 25 runtime)
+docker-compose.yml    API + PostgreSQL
 ```
 
 ## Testing
@@ -254,7 +286,18 @@ src/main/resources/
 ./mvnw test
 ```
 
-The only test today is a Spring context-load check, so it needs the PostgreSQL database from step 1 to be running.
+There are two test classes:
+
+| Test | What it does | Needs |
+|---|---|---|
+| `StoreCheckoutIntegrationTest` | Runs the real app with MockMvc against a throwaway PostgreSQL 17 container. Covers a full checkout (stock deducted, movement logged) and a rollback when stock is insufficient. | **Docker running** |
+| `DemoApplicationTests` | Checks that the Spring context starts. | A PostgreSQL reachable with the `application.yml` settings |
+
+If you use the Compose database, point the context test at it:
+
+```bash
+SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5433/store_management ./mvnw test
+```
 
 ## Known limitations
 
@@ -264,4 +307,4 @@ This is a demo project. Before using it for anything real, be aware of the follo
 - **Product deactivation has no role check:** any authenticated user, including a `CASHIER`, can call `DELETE /api/products/{id}`.
 - **Cancelled orders aren't implemented:** the `CANCELLED` status exists, but there is no endpoint to cancel or refund an order.
 - **Default JWT secret:** a development key is committed in `application.yml` (see [Configuration](#configuration)).
-- **Minimal tests:** there are no unit or integration tests for the business rules yet.
+- **Limited test coverage:** only the checkout flow is tested end to end. Auth, role rules, products and inventory adjustments have no tests yet.
