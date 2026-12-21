@@ -10,7 +10,7 @@ import java.util.Optional;
 
 public interface OrderRepository extends JpaRepository<Order, Long> {
     /**
-     * When I tried incorrected path e.g. @EntityGraph(attributePaths = {"cashierId"})
+     * When I tried an incorrected path e.g. @EntityGraph(attributePaths = {"cashierId"})
      * Then Error --> ...[dispatcherServlet] : Servlet.service() for servlet [dispatcherServlet] in context with path []
      * throw exception [Request processing failed: ***.InvalidDataAccessApiUsageException: Unable to locate Attribute
      * with the given name [cashierId] on this ManagedType [***.entity.Order] with root cause *** ]

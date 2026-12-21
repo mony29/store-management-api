@@ -29,7 +29,12 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/**").permitAll()
+                        .requestMatchers(
+                                "/api/auth/**",
+                                "/v3/api-docs/**",
+                                "/swagger-ui/**",
+                                "/swagger-ui.html"
+                        ).permitAll()
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
@@ -39,9 +44,9 @@ public class SecurityConfig {
                             response.setContentType("application/problem+json");
                             response.getWriter().write("""
                                     {
-                                    "title": "Unauthorized",
-                                    "status": 401,
-                                    "detail": "Missing or invalid authentication token"
+                                        "title": "Unauthorized",
+                                        "status": 401,
+                                        "detail": "Missing or invalid authentication token"
                                     }
                                     """);
                         }));
